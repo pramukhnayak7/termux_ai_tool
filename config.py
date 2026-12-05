@@ -6,8 +6,10 @@ API keys are never hardcoded and are redacted from logs/UI.
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional
 
 try:  # python-dotenv is optional but recommended
@@ -51,14 +53,20 @@ class PocketDevConfig:
     @classmethod
     def from_env(cls, env_file: Optional[str] = None) -> "PocketDevConfig":
         """Build configuration from environment (.env file then os.environ)."""
-        if _HAS_DOTENV and env_file and os.path.exists(env_file):
-            load_dotenv(env_file, override=False)
-        elif _HAS_DOTENV:
-            # Try default .env locations
-            for candidate in (".env", os.path.join(os.getcwd(), ".env")):
-                if os.path.exists(candidate):
+        if _HAS_DOTENV:
+            if env_file:
+                candidates = [Path(env_file)]
+            else:
+                package_root = Path(__file__).resolve().parent
+                candidates = [
+                    Path.cwd() / ".env",
+                    package_root / ".env",
+                    Path.home() / "pocketdev" / ".env",
+                    Path.home() / ".config" / "pocketdev" / ".env",
+                ]
+            for candidate in candidates:
+                if candidate.is_file():
                     load_dotenv(candidate, override=False)
-                    break
 
         def _get(key: str, default: Optional[str] = None) -> Optional[str]:
             return os.environ.get(key, default)
@@ -97,3 +105,31 @@ class PocketDevConfig:
 
     def is_configured(self) -> bool:
         return bool(self.openrouter_api_key)
+
+    def save_api_key(self, api_key: str) -> Path:
+        """Persist the API key in a private .env file without replacing other settings."""
+        target = Path(__file__).resolve().parent / ".env"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("a", encoding="utf-8"):
+                pass
+        except OSError:
+            target = Path.home() / ".config" / "pocketdev" / ".env"
+            target.parent.mkdir(parents=True, exist_ok=True)
+
+        lines = target.read_text(encoding="utf-8").splitlines() if target.exists() else []
+        key_line = f"OPENROUTER_API_KEY={json.dumps(api_key)}"
+        for index, line in enumerate(lines):
+            if line.partition("=")[0].strip() == "OPENROUTER_API_KEY":
+                lines[index] = key_line
+                break
+        else:
+            lines.append(key_line)
+        target.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+        try:
+            target.chmod(0o600)
+        except OSError:
+            pass
+        self.openrouter_api_key = api_key
+        os.environ["OPENROUTER_API_KEY"] = api_key
+        return target

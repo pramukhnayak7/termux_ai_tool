@@ -28,12 +28,12 @@ cd pocketdev
 # 3. Run the installer
 bash install_termux.sh
 
-# 4. Configure your OpenRouter API key
-nano .env   # set OPENROUTER_API_KEY=your_key
-
-# 5. Run PocketDev
+# 4. Run PocketDev; first launch securely prompts for your OpenRouter key
 python -m pocketdev chat
 ```
+
+You can also set or replace the key later with `python -m pocketdev configure`.
+The key prompt is hidden while typing, and the key is saved locally with private file permissions.
 
 ### One-shot build
 
@@ -53,7 +53,7 @@ python -m pocketdev build "Create a modern portfolio website with a contact form
 
 ## Configuration
 
-Copy `.env.example` to `.env` and set at minimum:
+PocketDev accepts `OPENROUTER_API_KEY` from the environment or a `.env` file. On first launch, it prompts for the key and saves it automatically. To configure it manually, use `python -m pocketdev configure` or set:
 
 ```
 OPENROUTER_API_KEY=your_key_here

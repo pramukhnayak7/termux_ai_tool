@@ -11,7 +11,7 @@
 #   - Creates a `bison` command on your PATH (runs `python -m pocketdev`)
 #   - Sets up .env from .env.example
 #
-# After install: edit ~/pocketdev/.env and set OPENROUTER_API_KEY, then run `bison`
+# After install: run `bison`; first launch securely prompts for the API key.
 set -eu
 
 REPO="https://github.com/pramukhnayak7/termux_ai_tool.git"
@@ -46,14 +46,15 @@ pkg_install() {
 
 # --- require a command, or install a hint package ---------------------------
 need_cmd() {
-    local cmd="$1" shift
-    local hint="$1"   # package name to install if cmd missing
-    if command -v "$cmd" >/dev/null 2>&1; then
+    # Keep this POSIX sh compatible; Termux invokes this script with /bin/sh.
+    need_cmd_name="$1"
+    need_cmd_hint="$2"
+    if command -v "$need_cmd_name" >/dev/null 2>&1; then
         return 0
     fi
-    info "$cmd not found; installing $hint..."
-    pkg_install "$hint" || warn "could not install $hint automatically"
-    command -v "$cmd" >/dev/null 2>&1 || warn "$cmd still missing after install"
+    info "$need_cmd_name not found; installing $need_cmd_hint..."
+    pkg_install "$need_cmd_hint" || warn "could not install $need_cmd_hint automatically"
+    command -v "$need_cmd_name" >/dev/null 2>&1 || warn "$need_cmd_name still missing after install"
 }
 
 # --- detect environment -----------------------------------------------------
@@ -79,9 +80,19 @@ command -v "$PY" >/dev/null 2>&1 || err "python not found after install"
 
 PIP="pip"
 command -v "$PIP" >/dev/null 2>&1 || PIP="pip3"
-command -v "$PIP" >/dev/null 2>&1 || PIP="$PY -m pip"
+if ! command -v "$PIP" >/dev/null 2>&1; then
+    PIP=""
+fi
 
-info "Using python: $PY  pip: $PIP"
+run_pip() {
+    if [ -n "$PIP" ]; then
+        "$PIP" "$@"
+    else
+        "$PY" -m pip "$@"
+    fi
+}
+
+info "Using python: $PY  pip: ${PIP:-$PY -m pip}"
 
 # --- clone repo -------------------------------------------------------------
 if [ -d "$INSTALL_DIR/.git" ]; then
@@ -96,10 +107,10 @@ cd "$INSTALL_DIR"
 
 # --- python dependencies ----------------------------------------------------
 info "Installing Python dependencies..."
-"$PIP" install --upgrade pip >/dev/null 2>&1 || true
-"$PIP" install -r requirements.txt >/dev/null 2>&1 || {
+run_pip install --upgrade pip >/dev/null 2>&1 || true
+run_pip install -r requirements.txt >/dev/null 2>&1 || {
     warn "pip install -r requirements.txt had failures; retrying core packages individually..."
-    "$PIP" install httpx pydantic pydantic-settings rich typer python-dotenv tenacity || true
+    run_pip install httpx pydantic pydantic-settings rich typer python-dotenv tenacity || true
 }
 
 # --- environment config -----------------------------------------------------
@@ -111,7 +122,7 @@ if [ ! -f .env ]; then
         warn "No .env.example found; create .env manually"
     fi
 fi
-warn "IMPORTANT: Edit $INSTALL_DIR/.env and set OPENROUTER_API_KEY before running bison."
+info "The first time you run 'bison', it will securely ask for your OpenRouter API key."
 
 # --- create `bison` command -------------------------------------------------
 if [ "$IS_TERMUX" -eq 1 ]; then
@@ -148,9 +159,9 @@ echo "========================================================================"
 echo "  PocketDev installed."
 echo "========================================================================"
 echo "  Next steps:"
-echo "    1. Edit $INSTALL_DIR/.env   (set OPENROUTER_API_KEY)"
-echo "    2. Run:  bison              (interactive chat)"
-echo "    3. Or:   bison build \"Describe your app\" --project myapp"
+echo "    1. Run:  bison              (set your key and start chat)"
+echo "    2. Or:   bison build \"Describe your app\" --project myapp"
+echo "    3. Change your key later: bison configure"
 echo
 echo "  The 'bison' command replaces 'python -m pocketdev'."
 echo "  Quick Tunnel URLs are temporary — not a production guarantee."

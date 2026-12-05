@@ -6,6 +6,8 @@ import asyncio
 from typing import Optional
 
 import typer
+from rich.console import Console
+from rich.prompt import Prompt
 
 from .config import PocketDevConfig
 from .interface.terminal_ui import TerminalUI
@@ -36,6 +38,8 @@ def chat(
         config.default_model = model
     ui = TerminalUI(config)
     try:
+        if not ui.ensure_api_key():
+            return
         if project:
             # Pre-select project
             import uuid
@@ -66,6 +70,8 @@ def build(
     async def _run():
         ui = TerminalUI(config)
         try:
+            if not ui.ensure_api_key():
+                return
             if project:
                 import uuid
                 storage = Storage(database_path=config.database_path)
@@ -82,6 +88,24 @@ def build(
             await ui.close()
 
     asyncio.run(_run())
+
+
+@app.command()
+def configure() -> None:
+    """Set or replace the OpenRouter API key using a hidden prompt."""
+    config = _load_config()
+    console = Console()
+    console.print("Get an API key from https://openrouter.ai/keys")
+    try:
+        api_key = Prompt.ask("OpenRouter API key", password=True).strip()
+    except (EOFError, KeyboardInterrupt):
+        typer.echo("Setup cancelled.")
+        raise typer.Exit(code=1)
+    if not api_key:
+        typer.echo("No API key entered.", err=True)
+        raise typer.Exit(code=1)
+    saved_to = config.save_api_key(api_key)
+    typer.echo(f"API key saved to {saved_to}")
 
 
 @app.command()

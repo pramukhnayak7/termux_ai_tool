@@ -47,6 +47,30 @@ class TerminalUI:
 
     # ---- setup ----
 
+    def ensure_api_key(self) -> bool:
+        """Ask once for a missing OpenRouter key and save it for future runs."""
+        if self.config.is_configured():
+            return True
+        self.console.print(Panel(
+            "PocketDev needs an OpenRouter API key to connect to a model.\n"
+            "Get a key from openrouter.ai/keys. Your key is stored locally in a private .env file.",
+            title="First-time setup",
+            border_style="cyan",
+        ))
+        try:
+            api_key = Prompt.ask("OpenRouter API key", password=True).strip()
+        except (EOFError, KeyboardInterrupt):
+            self.console.print("\n[dim]Setup cancelled.[/dim]")
+            return False
+        if not api_key:
+            self.renderer.error("No API key entered. Run `bison` again when you are ready to set it up.")
+            return False
+        self.config.openrouter_api_key = api_key
+        os.environ["OPENROUTER_API_KEY"] = api_key
+        saved_to = self.config.save_api_key(api_key)
+        self.console.print(f"[green]API key saved securely to {saved_to}[/green]")
+        return True
+
     def ensure_provider(self) -> OpenRouterProvider:
         if self.provider is None:
             if not self.config.is_configured():
@@ -133,11 +157,7 @@ class TerminalUI:
 
     async def run(self) -> None:
         self.renderer.header()
-        if not self.config.is_configured():
-            self.renderer.error(
-                "OPENROUTER_API_KEY is not set. Edit .env or export the variable, then restart."
-            )
-            self.console.print("[dim]Copy .env.example to .env and add your key.[/dim]")
+        if not self.ensure_api_key():
             return
 
         self.console.print("[dim]Type your request, or use commands: /help, /project, /model, /quit[/dim]\n")

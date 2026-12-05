@@ -58,14 +58,14 @@ mkdir -p ~/pocketdev/workspace
 cd ~/pocketdev 2>/dev/null || mkdir -p ~/pocketdev && cd ~/pocketdev
 
 if [ ! -f .env ]; then
-    cp .env.example .env 2>/dev/null || echo "[!] .env.example not found; create .env manually with OPENROUTER_API_KEY"
+    cp .env.example .env 2>/dev/null || touch .env
 fi
 
 echo ""
 echo "=== Installation complete ==="
 echo "Next steps:"
-echo "  1. Edit ~/pocketdev/.env and set OPENROUTER_API_KEY"
-echo "  2. Run: python -m pocketdev chat"
+echo "  1. Run: python -m pocketdev chat (first run asks for your API key)"
+echo "  2. Change the key later: python -m pocketdev configure"
 echo ""
 echo "Note: Quick Tunnel URLs are temporary and not a production guarantee."
 echo "Never expose the PocketDev control interface through a tunnel."
