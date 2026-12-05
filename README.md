@@ -58,7 +58,10 @@ PocketDev accepts `OPENROUTER_API_KEY` from the environment or a `.env` file. On
 ```
 OPENROUTER_API_KEY=your_key_here
 POCKETDEV_DEFAULT_MODEL=openrouter/auto
+POCKETDEV_MAX_OUTPUT_TOKENS=4096
 ```
+
+The output-token limit keeps model requests within smaller OpenRouter credit balances. Lower it if your selected model still reports an insufficient-credit error.
 
 Never hardcode API keys. Keys are redacted in logs and never sent to the model as part of conversation history.
 

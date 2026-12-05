@@ -34,6 +34,7 @@ class PocketDevConfig:
     workspace_root: str = "./workspace"
     max_iterations: int = 25
     command_timeout: int = 120
+    max_output_tokens: int = 4096
 
     # Security
     allow_network_exposure: bool = False
@@ -86,6 +87,7 @@ class PocketDevConfig:
             workspace_root=_get("POCKETDEV_WORKSPACE_ROOT", "./workspace"),
             max_iterations=int(_get("POCKETDEV_MAX_ITERATIONS", "25") or "25"),
             command_timeout=int(_get("POCKETDEV_COMMAND_TIMEOUT", "120") or "120"),
+            max_output_tokens=int(_get("POCKETDEV_MAX_OUTPUT_TOKENS", "4096") or "4096"),
             allow_network_exposure=_get("POCKETDEV_ALLOW_NETWORK_EXPOSURE", "false").lower()
             in ("1", "true", "yes"),
             allow_destructive_commands=_get("POCKETDEV_ALLOW_DESTRUCTIVE", "false").lower()

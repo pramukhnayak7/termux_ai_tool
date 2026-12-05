@@ -81,6 +81,7 @@ class TerminalUI:
                 default_model=self.config.default_model,
                 extra_headers=self.config.extra_headers,
                 timeout=float(self.config.command_timeout),
+                max_output_tokens=self.config.max_output_tokens,
             )
         return self.provider
 

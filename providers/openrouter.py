@@ -32,6 +32,7 @@ class OpenRouterProvider:
         extra_headers: Optional[dict[str, str]] = None,
         timeout: float = 120.0,
         max_retries: int = 3,
+        max_output_tokens: int = 4096,
     ) -> None:
         if not api_key:
             raise OpenRouterError("OpenRouter API key is required")
@@ -41,6 +42,7 @@ class OpenRouterProvider:
         self.extra_headers = extra_headers or {}
         self.timeout = timeout
         self.max_retries = max_retries
+        self.max_output_tokens = max(256, int(max_output_tokens))
         self._client: Optional[httpx.AsyncClient] = None
 
     async def _get_client(self) -> httpx.AsyncClient:
@@ -83,8 +85,7 @@ class OpenRouterProvider:
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice
-        if max_tokens:
-            payload["max_tokens"] = max_tokens
+        payload["max_tokens"] = max_tokens or self.max_output_tokens
 
         client = await self._get_client()
         try:
@@ -121,8 +122,7 @@ class OpenRouterProvider:
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice
-        if max_tokens:
-            payload["max_tokens"] = max_tokens
+        payload["max_tokens"] = max_tokens or self.max_output_tokens
 
         client = await self._get_client()
         try:
