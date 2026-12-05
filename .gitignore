@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+.pocketdev.db
+pocketdev.db
+.env
+.venv/
+*.db
+*.log
+workspace/*/.*
