@@ -5,14 +5,14 @@
 #   curl -fsSL https://raw.githubusercontent.com/pramukhnayak7/termux_ai_tool/main/install.sh | sh
 #
 # What it does:
-#   - Installs python, nodejs, git (Termux: pkg; Linux: apt/dnf)
+#   - Installs python, pip, nodejs, git (Termux: pkg; Linux: apt/dnf)
 #   - Installs Python dependencies from requirements.txt
 #   - Clones PocketDev into ~/pocketdev
 #   - Creates a `bison` command on your PATH (runs `python -m pocketdev`)
 #   - Sets up .env from .env.example
 #
 # After install: edit ~/pocketdev/.env and set OPENROUTER_API_KEY, then run `bison`
-set -euo pipefail
+set -eu
 
 REPO="https://github.com/pramukhnayak7/termux_ai_tool.git"
 INSTALL_DIR="$HOME/pocketdev"
@@ -40,30 +40,48 @@ pkg_install() {
     elif command -v pkg >/dev/null 2>&1; then
         sudo pkg install -y "$@"
     else
-        err "No supported package manager found. Install python3, nodejs, git manually."
+        err "No supported package manager found. Install python3, python3-pip, nodejs, git manually."
     fi
 }
 
-# --- require tools ----------------------------------------------------------
-require_cmd() {
-    command -v "$1" >/dev/null 2>&1 || err "$1 is required but not installed (and could not be auto-installed)."
+# --- require a command, or install a hint package ---------------------------
+need_cmd() {
+    local cmd="$1" shift
+    local hint="$1"   # package name to install if cmd missing
+    if command -v "$cmd" >/dev/null 2>&1; then
+        return 0
+    fi
+    info "$cmd not found; installing $hint..."
+    pkg_install "$hint" || warn "could not install $hint automatically"
+    command -v "$cmd" >/dev/null 2>&1 || warn "$cmd still missing after install"
 }
 
+# --- detect environment -----------------------------------------------------
 info "PocketDev auto-installer"
 info "Environment: $([ "$IS_TERMUX" -eq 1 ] && echo Termux || echo Linux)"
 
 # --- install system packages ------------------------------------------------
-info "Installing system packages (python, nodejs, git)..."
-pkg_install python python-pip nodejs git || pkg_install python3 python3-pip nodejs git || true
-require_cmd python || require_cmd python3 || true
-require_cmd git || err "git is required"
-# node is optional but nice; don't hard-fail if missing
-command -v node >/dev/null 2>&1 || warn "node not found (Node.js projects won't work until you install it)"
+if [ "$IS_TERMUX" -eq 1 ]; then
+    info "Requesting Termux storage access..."
+    termux-setup-storage 2>/dev/null || true
+fi
 
-# --- pick python executable -------------------------------------------------
+info "Installing system packages (python, pip, nodejs, git)..."
+need_cmd python   python   || need_cmd python3 python3 || true
+need_cmd pip      python-pip  || need_cmd pip   python3-pip || true
+need_cmd git      git
+command -v node >/dev/null 2>&1 || { warn "node not found (install manually: pkg install nodejs)"; }
+
+# --- pick python & pip executables ------------------------------------------
 PY="python"
 command -v "$PY" >/dev/null 2>&1 || PY="python3"
 command -v "$PY" >/dev/null 2>&1 || err "python not found after install"
+
+PIP="pip"
+command -v "$PIP" >/dev/null 2>&1 || PIP="pip3"
+command -v "$PIP" >/dev/null 2>&1 || PIP="$PY -m pip"
+
+info "Using python: $PY  pip: $PIP"
 
 # --- clone repo -------------------------------------------------------------
 if [ -d "$INSTALL_DIR/.git" ]; then
@@ -78,10 +96,10 @@ cd "$INSTALL_DIR"
 
 # --- python dependencies ----------------------------------------------------
 info "Installing Python dependencies..."
-"$PY" -m pip install --upgrade pip >/dev/null 2>&1 || true
-"$PY" -m pip install -r requirements.txt >/dev/null 2>&1 || {
-    warn "pip install -r requirements.txt failed; trying individual packages..."
-    "$PY" -m pip install httpx pydantic pydantic-settings rich typer python-dotenv tenacity || true
+"$PIP" install --upgrade pip >/dev/null 2>&1 || true
+"$PIP" install -r requirements.txt >/dev/null 2>&1 || {
+    warn "pip install -r requirements.txt had failures; retrying core packages individually..."
+    "$PIP" install httpx pydantic pydantic-settings rich typer python-dotenv tenacity || true
 }
 
 # --- environment config -----------------------------------------------------
@@ -90,24 +108,24 @@ if [ ! -f .env ]; then
         cp .env.example .env
         info "Created .env from .env.example"
     else
-        warn "No .env.example found; you must create .env manually"
+        warn "No .env.example found; create .env manually"
     fi
 fi
 warn "IMPORTANT: Edit $INSTALL_DIR/.env and set OPENROUTER_API_KEY before running bison."
 
 # --- create `bison` command -------------------------------------------------
-BIN_DIR=""
 if [ "$IS_TERMUX" -eq 1 ]; then
     BIN_DIR="$PREFIX/bin"
 else
     BIN_DIR="/usr/local/bin"
 fi
+mkdir -p "$BIN_DIR"
 
 info "Installing 'bison' command to $BIN_DIR..."
 cat > "$BIN_DIR/bison" <<EOF
 #!/bin/sh
 # PocketDev launcher — replaces 'python -m pocketdev'
-# Run from anywhere; PYTHONPATH points to the parent of the cloned repo
+# Runs from anywhere; PYTHONPATH points to the parent of the cloned repo
 # (the repo root itself is the 'pocketdev' package).
 INSTALL_DIR="$INSTALL_DIR"
 INSTALL_PARENT=\$(CDPATH= cd -- "\$(dirname -- "\$INSTALL_DIR")" && pwd)
@@ -120,7 +138,7 @@ chmod +x "$BIN_DIR/bison"
 if [ "$IS_TERMUX" -eq 1 ]; then
     case ":$PATH:" in
         *":$PREFIX/bin:"*) ;;
-        *) warn "Add $PREFIX/bin to your PATH, or restart Termux, so 'bison' is found." ;;
+        *) warn "Add $PREFIX/bin to your PATH (or restart Termux) so 'bison' is found." ;;
     esac
 fi
 

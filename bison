@@ -7,4 +7,7 @@
 DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 ROOT="$(CDPATH= cd -- "$DIR/.." && pwd)"
 export PYTHONPATH="$ROOT:${PYTHONPATH:-}"
-exec python -m pocketdev "$@"
+PY="python"
+command -v "$PY" >/dev/null 2>&1 || PY="python3"
+command -v "$PY" >/dev/null 2>&1 || { echo "bison: python not found" >&2; exit 1; }
+exec "$PY" -m pocketdev "$@"
