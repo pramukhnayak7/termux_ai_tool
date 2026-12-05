@@ -175,7 +175,23 @@ class OpenRouterProvider:
         try:
             choice = response["choices"][0]
             message = choice.get("message", {})
-            return message.get("content") or ""
+            content = message.get("content")
+            if content is None:
+                return ""
+            if isinstance(content, str):
+                return content
+            if isinstance(content, list):
+                # Some compatible providers return text as structured content blocks.
+                text_parts = []
+                for part in content:
+                    if isinstance(part, str):
+                        text_parts.append(part)
+                    elif isinstance(part, dict) and isinstance(part.get("text"), str):
+                        text_parts.append(part["text"])
+                if text_parts:
+                    return "\n".join(text_parts)
+            # Keep structured provider responses safe for SQLite and chat context.
+            return json.dumps(content, ensure_ascii=False, default=str)
         except (KeyError, IndexError, TypeError):
             return ""
 
