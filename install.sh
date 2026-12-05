@@ -106,7 +106,12 @@ fi
 info "Installing 'bison' command to $BIN_DIR..."
 cat > "$BIN_DIR/bison" <<EOF
 #!/bin/sh
-# PocketDev launcher — alias for 'python -m pocketdev'
+# PocketDev launcher — replaces 'python -m pocketdev'
+# Run from anywhere; PYTHONPATH points to the parent of the cloned repo
+# (the repo root itself is the 'pocketdev' package).
+INSTALL_DIR="$INSTALL_DIR"
+INSTALL_PARENT=\$(CDPATH= cd -- "\$(dirname -- "\$INSTALL_DIR")" && pwd)
+export PYTHONPATH="\$INSTALL_PARENT:\${PYTHONPATH:-}"
 exec "$PY" -m pocketdev "\$@"
 EOF
 chmod +x "$BIN_DIR/bison"
